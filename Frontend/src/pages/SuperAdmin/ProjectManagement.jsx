@@ -1,11 +1,25 @@
-import React, { useState } from "react";
-import { FiFolder, FiPlus, FiTrash2, FiEdit2, FiSearch } from "react-icons/fi";
+import React, { useState, useEffect } from "react";
+import {
+  FiFolder,
+  FiPlus,
+  FiTrash2,
+  FiEdit2,
+  FiSearch,
+  FiX,
+} from "react-icons/fi";
 import { useTeamProject } from "../../context/TeamProjectContext";
 import { useBatches } from "../../context/AcademicContext";
 import { PageSkeleton } from "../../components/common/Skeleton";
+import Pagination from "../../components/common/Pagination";
 
 function ProjectManagement() {
-  const { projects = [], projectsLoading, addProject, updateProject, deleteProject } = useTeamProject();
+  const {
+    projects = [],
+    projectsLoading,
+    addProject,
+    updateProject,
+    deleteProject,
+  } = useTeamProject();
   const { batches = [] } = useBatches();
 
   const [search, setSearch] = useState("");
@@ -21,10 +35,15 @@ function ProjectManagement() {
     status: "in progress",
   });
 
-  const getProjectTitle = (p) => p.projectName || p.name || p.title || "Untitled Project";
+  const getProjectTitle = (p) =>
+    p.projectName || p.name || p.title || "Untitled Project";
   const getProjectBatch = (p) => {
-    if (typeof p.batch === "object" && p.batch?.batchName) return p.batch.batchName;
-    const found = batches.find((b) => (b._id || b.id) === p.batch || (b._id || b.id) === p.batchId);
+    if (typeof p.batch === "object" && p.batch?.batchName)
+      return p.batch.batchName;
+    const found = batches.find(
+      (b) =>
+        (b._id || b.id) === p.batch || (b._id || b.id) === p.batchId
+    );
     return found ? found.batchName : p.category || "General";
   };
 
@@ -36,6 +55,28 @@ function ProjectManagement() {
     return title.includes(q) || batchName.includes(q) || status.includes(q);
   });
 
+  // --------------------------------
+  // PAGINATION (4 Projects per Page)
+  // --------------------------------
+  const itemsPerPage = 4;
+  const [currentPage, setCurrentPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
+
+  const currentProjects = filtered.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
   const [modalError, setModalError] = useState("");
 
   const handleOpenAdd = () => {
@@ -44,7 +85,7 @@ function ProjectManagement() {
     setFormData({
       projectName: "",
       description: "",
-      batch: batches[0] ? (batches[0]._id || batches[0].id) : "",
+      batch: batches[0] ? batches[0]._id || batches[0].id : "",
       startDate: new Date().toISOString().split("T")[0],
       deadline: "",
       status: "in progress",
@@ -58,9 +99,18 @@ function ProjectManagement() {
     setFormData({
       projectName: getProjectTitle(project),
       description: project.description || "",
-      batch: typeof project.batch === "object" ? (project.batch?._id || "") : (project.batch || project.batchId || (batches[0] ? (batches[0]._id || batches[0].id) : "")),
-      startDate: project.startDate ? new Date(project.startDate).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-      deadline: project.deadline ? new Date(project.deadline).toISOString().split("T")[0] : "",
+      batch:
+        typeof project.batch === "object"
+          ? project.batch?._id || ""
+          : project.batch ||
+            project.batchId ||
+            (batches[0] ? batches[0]._id || batches[0].id : ""),
+      startDate: project.startDate
+        ? new Date(project.startDate).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0],
+      deadline: project.deadline
+        ? new Date(project.deadline).toISOString().split("T")[0]
+        : "",
       status: project.status || "in progress",
     });
     setShowModal(true);
@@ -79,7 +129,9 @@ function ProjectManagement() {
       return;
     }
     if (!formData.batch) {
-      setModalError("Please select a Target Batch. If none exist, create a Batch first.");
+      setModalError(
+        "Please select a Target Batch. If none exist, create a Batch first."
+      );
       return;
     }
     if (!formData.startDate) {
@@ -107,7 +159,11 @@ function ProjectManagement() {
       }
       setShowModal(false);
     } catch (err) {
-      setModalError(err?.response?.data?.message || err?.message || "Failed to save project.");
+      setModalError(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Failed to save project."
+      );
     }
   };
 
@@ -118,26 +174,26 @@ function ProjectManagement() {
   };
 
   if (projectsLoading && projects.length === 0) {
-    return <PageSkeleton hasStats={false} rowCount={6} />;
+    return <PageSkeleton hasStats={false} rowCount={4} />;
   }
 
   return (
-    <div className="p-5 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       {/* Header */}
       <div>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-1">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
               <FiFolder className="text-cyan-600" />
               Project Management
             </h1>
-            <p className="text-sm text-gray-500 mt-1">
+            <p className="text-sm text-gray-500 mt-0.5">
               Create and manage capstone and module projects across batches
             </p>
           </div>
           <button
             onClick={handleOpenAdd}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg font-medium text-xs shadow-xs transition cursor-pointer"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-medium text-xs shadow-xs transition cursor-pointer"
           >
             <FiPlus size={16} />
             Create Project
@@ -146,39 +202,57 @@ function ProjectManagement() {
       </div>
 
       {/* Search */}
-      <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
+      <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-xs">
         <div className="relative max-w-md">
-          <FiSearch size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <FiSearch
+            size={18}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+          />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by title, batch, or status..."
-            className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-cyan-500"
+            className="w-full pl-10 pr-9 py-2.5 bg-gray-50/80 border border-gray-200 rounded-xl text-sm outline-none focus:bg-white focus:border-cyan-500 transition"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              <FiX size={14} />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-xs">
+      <div className="bg-white border border-gray-200/80 rounded-2xl overflow-hidden shadow-xs p-5">
         <div className="overflow-x-auto w-full">
           <div className="min-w-155">
-            <div className="grid grid-cols-5 px-5 py-3 bg-gray-50 text-xs font-semibold text-gray-500 uppercase border-b border-gray-200">
+            <div className="grid grid-cols-5 px-4 py-3 bg-gray-50 text-xs font-bold text-gray-400 uppercase tracking-wider rounded-xl mb-2">
               <span className="col-span-2">Project Name & Description</span>
               <span>Target Batch</span>
               <span>Status</span>
               <span className="text-right">Actions</span>
             </div>
+
             <div className="divide-y divide-gray-100">
-              {filtered.map((item) => {
+              {currentProjects.map((item) => {
                 const title = getProjectTitle(item);
                 const batchName = getProjectBatch(item);
 
                 return (
-                  <div key={item._id || item.id} className="grid grid-cols-5 px-5 py-4 items-center hover:bg-gray-50 text-sm">
+                  <div
+                    key={item._id || item.id}
+                    className="grid grid-cols-5 px-4 py-3.5 items-center hover:bg-gray-50/80 text-sm rounded-xl transition"
+                  >
                     <div className="col-span-2">
                       <div className="font-bold text-gray-900">{title}</div>
-                      <div className="text-xs text-gray-400 truncate max-w-sm">{item.description || "No description provided"}</div>
+                      <div className="text-xs text-gray-400 truncate max-w-sm">
+                        {item.description || "No description provided"}
+                      </div>
                     </div>
                     <div>
                       <span className="inline-block px-2.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200">
@@ -190,25 +264,26 @@ function ProjectManagement() {
                         {item.status || "in progress"}
                       </span>
                     </div>
-                    <div className="flex items-center justify-end gap-3 text-gray-400">
+                    <div className="flex items-center justify-end gap-2 text-gray-400">
                       <button
                         onClick={() => handleOpenEdit(item)}
-                        className="hover:text-cyan-600 transition cursor-pointer"
+                        className="p-1.5 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition cursor-pointer"
                         title="Edit"
                       >
-                        <FiEdit2 size={16} />
+                        <FiEdit2 size={15} />
                       </button>
                       <button
                         onClick={() => handleDelete(item._id || item.id)}
-                        className="hover:text-red-600 transition cursor-pointer"
+                        className="p-1.5 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
                         title="Delete"
                       >
-                        <FiTrash2 size={16} />
+                        <FiTrash2 size={15} />
                       </button>
                     </div>
                   </div>
                 );
               })}
+
               {filtered.length === 0 && (
                 <div className="py-12 text-center text-sm text-gray-400">
                   No projects found.
@@ -217,12 +292,22 @@ function ProjectManagement() {
             </div>
           </div>
         </div>
+
+        {/* PAGINATION */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          itemsPerPage={itemsPerPage}
+          onPageChange={(page) => setCurrentPage(page)}
+          className="mt-4"
+        />
       </div>
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-xl">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl">
             <h2 className="text-lg font-bold text-gray-900 mb-4">
               {editingProject ? "Edit Project" : "Create Project"}
             </h2>
@@ -241,7 +326,9 @@ function ProjectManagement() {
                   type="text"
                   required
                   value={formData.projectName}
-                  onChange={(e) => setFormData({ ...formData, projectName: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, projectName: e.target.value })
+                  }
                   placeholder="e.g. AI-Powered Healthcare Portal"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs outline-none focus:border-cyan-500"
                 />
@@ -255,7 +342,9 @@ function ProjectManagement() {
                   required
                   rows="3"
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
                   placeholder="Comprehensive overview of project goals..."
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs outline-none focus:border-cyan-500"
                 />
@@ -268,7 +357,9 @@ function ProjectManagement() {
                 <select
                   required
                   value={formData.batch}
-                  onChange={(e) => setFormData({ ...formData, batch: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, batch: e.target.value })
+                  }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs outline-none focus:border-cyan-500"
                 >
                   <option value="">Select Batch</option>
@@ -289,7 +380,9 @@ function ProjectManagement() {
                     type="date"
                     required
                     value={formData.startDate}
-                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, startDate: e.target.value })
+                    }
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -301,7 +394,9 @@ function ProjectManagement() {
                     type="date"
                     required
                     value={formData.deadline}
-                    onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, deadline: e.target.value })
+                    }
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -313,7 +408,9 @@ function ProjectManagement() {
                 </label>
                 <select
                   value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, status: e.target.value })
+                  }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs outline-none focus:border-cyan-500"
                 >
                   <option value="pending">Pending</option>

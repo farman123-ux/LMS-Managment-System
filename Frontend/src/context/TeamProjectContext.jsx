@@ -19,7 +19,14 @@ export const TeamProjectProvider = ({ children }) => {
     setTeamsLoading(true);
     try {
       const res = await api.get("/teams/get-all-teams");
-      setTeams(res.data.data || []);
+      const raw = res.data.data || [];
+      const sorted = [...raw].sort((a, b) => {
+        const dateA = new Date(a.createdAt || 0).getTime();
+        const dateB = new Date(b.createdAt || 0).getTime();
+        if (dateA !== dateB) return dateB - dateA;
+        return String(b._id || b.id || "").localeCompare(String(a._id || a.id || ""));
+      });
+      setTeams(sorted);
       setTeamsError(null);
     } catch (err) {
       if (err.response?.status === 401) {
@@ -47,6 +54,10 @@ export const TeamProjectProvider = ({ children }) => {
         status: team.status || "active",
       };
       const res = await api.post("/teams/create-team", payload);
+      const createdTeam = res.data.data;
+      if (createdTeam) {
+        setTeams((prev) => [createdTeam, ...prev.filter((t) => (t._id || t.id) !== (createdTeam._id || createdTeam.id))]);
+      }
       // Invalidate & refetch authoritative list
       await fetchTeams();
       setTeamsError(null);
@@ -117,7 +128,14 @@ export const TeamProjectProvider = ({ children }) => {
     setProjectsLoading(true);
     try {
       const res = await api.get("/projects/get-all-projects");
-      setProjects(res.data.data || []);
+      const raw = res.data.data || [];
+      const sorted = [...raw].sort((a, b) => {
+        const dateA = new Date(a.createdAt || 0).getTime();
+        const dateB = new Date(b.createdAt || 0).getTime();
+        if (dateA !== dateB) return dateB - dateA;
+        return String(b._id || b.id || "").localeCompare(String(a._id || a.id || ""));
+      });
+      setProjects(sorted);
       setProjectsError(null);
     } catch (err) {
       if (err.response?.status === 401) {
@@ -145,6 +163,10 @@ export const TeamProjectProvider = ({ children }) => {
         status: (project.status || "pending").toLowerCase(),
       };
       const res = await api.post("/projects/create-project", payload);
+      const createdProject = res.data.data;
+      if (createdProject) {
+        setProjects((prev) => [createdProject, ...prev.filter((p) => (p._id || p.id) !== (createdProject._id || createdProject.id))]);
+      }
       // Invalidate & refetch
       await fetchProjects();
       setProjectsError(null);

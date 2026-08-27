@@ -8,17 +8,19 @@ import {
   FiLayers,
   FiUserCheck,
   FiLoader,
+  FiX,
 } from "react-icons/fi";
 import { useTeamProject } from "../../../context/TeamProjectContext";
 import { useStudents } from "../../../context/AcademicContext";
 import ProjectCard from "./PorjectCard";
+import Pagination from "../../common/Pagination";
 
 function ProjectManagement() {
   const location = useLocation();
   const isSuperAdmin = location.pathname.startsWith("/superadmin");
   const {
-    teams,
-    projects,
+    teams = [],
+    projects = [],
     addProject,
     updateProject,
     fetchTeams,
@@ -57,23 +59,47 @@ function ProjectManagement() {
       total +
       (team.members?.length || 0) +
       (team.teamLead || team.lead ? 1 : 0),
-    0,
+    0
   );
 
   // --------------------------------
   // TOTAL LEADERS
   // --------------------------------
   const totalLeaders = teams.filter((team) =>
-    Boolean(team.teamLead || team.lead),
+    Boolean(team.teamLead || team.lead)
   ).length;
 
   // --------------------------------
   // SEARCH PROJECTS
   // --------------------------------
   const filteredProjects = projects.filter((project) =>
-    (project.name || project.projectName || "")
+    (project.name || project.projectName || project.title || "")
       .toLowerCase()
-      .includes(search.toLowerCase()),
+      .includes(search.toLowerCase())
+  );
+
+  // --------------------------------
+  // PAGINATION (4 Projects per Page)
+  // --------------------------------
+  const itemsPerPage = 4;
+  const [currentPage, setCurrentPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(filteredProjects.length / itemsPerPage));
+
+  // Reset to page 1 when search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  // Keep page within bounds
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
+
+  const currentProjects = filteredProjects.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
   );
 
   // --------------------------------
@@ -116,27 +142,19 @@ function ProjectManagement() {
       project.batchId ||
       "";
 
-    // Find selected team
     const selectedTeam = teams.find(
-      (team) => String(team._id || team.id) === String(selectedTeamId),
+      (team) => String(team._id || team.id) === String(selectedTeamId)
     );
 
     setFormData({
       projectName: project.projectName || project.name || "",
-
       description: project.description || "",
-
       startDate: project.startDate
         ? String(project.startDate).slice(0, 10)
         : "",
-
       deadline: project.deadline ? String(project.deadline).slice(0, 10) : "",
-
       batch: selectedTeamId,
-
       status: project.status || "pending",
-
-      // Load members from selected team
       members: selectedTeam?.members || project.members || [],
     });
 
@@ -150,6 +168,7 @@ function ProjectManagement() {
     setShowForm(false);
     setEditingProject(null);
     resetForm();
+    setCurrentPage(1);
   };
 
   // --------------------------------
@@ -158,22 +177,14 @@ function ProjectManagement() {
   const handleChange = (e) => {
     const { name, value } = e.target;
 
-    // --------------------------------
-    // WHEN TEAM CHANGES
-    // GET ONLY MEMBERS OF THAT TEAM
-    // --------------------------------
     if (name === "batch") {
       const selectedTeam = teams.find(
-        (team) => String(team._id || team.id) === String(value),
+        (team) => String(team._id || team.id) === String(value)
       );
 
       setFormData({
         ...formData,
-
         batch: value,
-
-        // Only members already
-        // inside selected team
         members: selectedTeam?.members || [],
       });
 
@@ -192,9 +203,6 @@ function ProjectManagement() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // --------------------------------
-    // REQUIRED VALIDATION
-    // --------------------------------
     if (
       !formData.projectName.trim() ||
       !formData.description.trim() ||
@@ -203,41 +211,23 @@ function ProjectManagement() {
       !formData.batch
     ) {
       alert("Please fill all required fields");
-
       return;
     }
 
-    // --------------------------------
-    // DATE VALIDATION
-    // --------------------------------
     if (new Date(formData.deadline) < new Date(formData.startDate)) {
       alert("Deadline must be after start date");
-
       return;
     }
 
-    // --------------------------------
-    // PROJECT DATA
-    // --------------------------------
     const projectData = {
       projectName: formData.projectName,
-
       name: formData.projectName,
-
       description: formData.description,
-
       startDate: formData.startDate,
-
       deadline: formData.deadline,
-
       batch: formData.batch,
-
       teamId: formData.batch,
-
       status: formData.status,
-
-      // IMPORTANT:
-      // Only members from selected team
       members: formData.members,
     };
 
@@ -252,318 +242,353 @@ function ProjectManagement() {
       closeForm();
     } catch (err) {
       console.error("Project save error:", err);
-      alert(err?.response?.data?.message || err?.message || "Failed to save project.");
+      alert(
+        err?.response?.data?.message || err?.message || "Failed to save project."
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-2">
-      {/* -------------------------------- */}
-      {/* PAGE HEADER */}
-      {/* -------------------------------- */}
-
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-3 px-3">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-1">
-            <span>{isSuperAdmin ? "Super Admin" : "Admin"}</span>
-            <span>›</span>
-            <span className="font-semibold text-gray-800">
+    <div className="min-h-screen bg-gray-50/60 p-3 sm:p-6">
+      {/* Page Header */}
+      <div className="mb-5">
+        <div className="flex items-center gap-2 text-xs text-gray-400 font-medium mb-1">
+          <span>{isSuperAdmin ? "Super Admin" : "Admin"}</span>
+          <span>›</span>
+          <span className="font-semibold text-gray-800">Project Management</span>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
               Project Management
-            </span>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-800">
-            Project Management
-          </h1>
-
-          <p className="text-gray-500 mt-1">
-            Create, manage and track your projects.
-          </p>
-        </div>
-      </div>
-
-      {/* -------------------------------- */}
-      {/* STATISTICS + SEARCH */}
-      {/* -------------------------------- */}
-
-      <div className="bg-white border flex items-center justify-between border-gray-200 rounded-2xl shadow-sm p-5 mb-3">
-        {/* STATISTICS */}
-
-        <div className="flex flex-wrap items-center gap-3">
-          {/* TOTAL PROJECTS */}
-
-          <div className="bg-blue-50 border border-blue-100 rounded-xl px-5 py-3 min-w-32.5">
-            <div className="flex items-center gap-2">
-              <FiFolder size={16} className="text-[#0476b9]" />
-
-              <p className="text-xs text-gray-500">Total Projects</p>
-            </div>
-
-            <p className="text-2xl font-bold text-[#0476b9]">
-              {projects.length}
+            </h1>
+            <p className="text-gray-500 text-sm mt-0.5">
+              Create, track milestones, and manage capstone deliverables across teams.
             </p>
-          </div>
-
-          {/* TOTAL TEAMS */}
-
-          <div className="bg-green-50 border border-green-100 rounded-xl px-5 py-3 min-w-32.5">
-            <div className="flex items-center gap-2">
-              <FiLayers size={16} className="text-green-600" />
-
-              <p className="text-xs text-gray-500">Total Teams</p>
-            </div>
-
-            <p className="text-2xl font-bold text-green-600">{teams.length}</p>
-          </div>
-
-          {/* TOTAL LEADERS */}
-
-          <div className="bg-purple-50 border border-purple-100 rounded-xl px-5 py-3 min-w-32.5">
-            <div className="flex items-center gap-2">
-              <FiUserCheck size={16} className="text-purple-600" />
-
-              <p className="text-xs text-gray-500">Total Leaders</p>
-            </div>
-
-            <p className="text-2xl font-bold text-purple-600">{totalLeaders}</p>
-          </div>
-
-          {/* TOTAL MEMBERS */}
-
-          <div className="bg-orange-50 border border-orange-100 rounded-xl px-5 py-3 min-w-32.5">
-            <div className="flex items-center gap-2">
-              <FiUsers size={16} className="text-orange-600" />
-
-              <p className="text-xs text-gray-500">Total Members</p>
-            </div>
-
-            <p className="text-2xl font-bold text-orange-600">{totalMembers}</p>
-          </div>
-        </div>
-
-        {/* SEARCH + ADD */}
-
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <FiSearch
-              size={20}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
-
-            <input
-              type="text"
-              placeholder="Search projects..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-
-                setCurrentPage(1);
-              }}
-              className="w-full border border-gray-300 rounded-xl pl-10 pr-4 py-3 outline-none focus:border-[#0476b9] focus:ring-0.5 focus:ring-[#0476b9]"
-            />
           </div>
 
           <button
             type="button"
             onClick={handleCreate}
-            className="flex items-center justify-center gap-2 bg-[#0476b9] text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-[#03669f]"
+            className="flex items-center justify-center gap-2 bg-[#0476b9] hover:bg-[#03669f] text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer shadow-sm shrink-0 self-start sm:self-auto"
           >
-            <FiPlus size={18} />
-            Add Project
+            <FiPlus size={16} />
+            <span>Add Project</span>
           </button>
         </div>
       </div>
 
-      {/* -------------------------------- */}
-      {/* NO PROJECTS */}
-      {/* -------------------------------- */}
+      {/* KPI Stats Bar + Search */}
+      <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs p-4 sm:p-5 mb-6">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+          {/* KPI Stats */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
+            <div className="bg-blue-50/70 border border-blue-100/90 rounded-xl p-3 min-w-[90px]">
+              <div className="flex items-center gap-1.5 text-[#0476b9]">
+                <FiFolder size={15} />
+                <span className="text-[11px] font-semibold text-gray-500">
+                  Projects
+                </span>
+              </div>
+              <p className="text-xl sm:text-2xl font-extrabold text-[#0476b9] mt-0.5">
+                {projects.length}
+              </p>
+            </div>
 
-      {filteredProjects.length === 0 ? (
-        <div className="bg-white border border-dashed border-gray-300 rounded-2xl p-10 text-center mt-3">
-          <FiFolder size={40} className="mx-auto text-gray-300" />
+            <div className="bg-emerald-50/70 border border-emerald-100/90 rounded-xl p-3 min-w-[90px]">
+              <div className="flex items-center gap-1.5 text-emerald-600">
+                <FiLayers size={15} />
+                <span className="text-[11px] font-semibold text-gray-500">
+                  Teams
+                </span>
+              </div>
+              <p className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5">
+                {teams.length}
+              </p>
+            </div>
 
-          <h2 className="text-xl font-semibold text-gray-700 mt-3">
-            {search ? "No Projects Found" : "No Projects Yet"}
-          </h2>
+            <div className="bg-purple-50/70 border border-purple-100/90 rounded-xl p-3 min-w-[90px]">
+              <div className="flex items-center gap-1.5 text-purple-600">
+                <FiUserCheck size={15} />
+                <span className="text-[11px] font-semibold text-gray-500">
+                  Leaders
+                </span>
+              </div>
+              <p className="text-xl sm:text-2xl font-extrabold text-purple-600 mt-0.5">
+                {totalLeaders}
+              </p>
+            </div>
 
-          <p className="text-gray-500 mt-2">
-            {search ? "Try another search." : "Create your first project."}
-          </p>
-
-          {!search && (
-            <button
-              type="button"
-              onClick={handleCreate}
-              className="mt-5 bg-[#0476b9] text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-[#03669f]"
-            >
-              + Create Project
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-          {/* -------------------------------- */}
-          {/* PROJECT CARDS (Continuous Scrollable) */}
-          {/* -------------------------------- */}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-12 mt-3">
-            {filteredProjects.map((project) => {
-              const projectTeamId =
-                project.teamId?._id ||
-                project.teamId?.id ||
-                (typeof project.teamId === "string" ? project.teamId : null) ||
-                project.batch?._id ||
-                project.batch?.id ||
-                (typeof project.batch === "string" ? project.batch : null) ||
-                project.batchId;
-
-              const team =
-                teams.find(
-                  (t) => String(t._id || t.id) === String(projectTeamId),
-                ) ||
-                (project.teamId && typeof project.teamId === "object"
-                  ? project.teamId
-                  : null);
-
-              return (
-                <ProjectCard
-                  key={project._id || project.id}
-                  project={project}
-                  team={team}
-                  onEdit={handleEdit}
-                />
-              );
-            })}
+            <div className="bg-amber-50/70 border border-amber-100/90 rounded-xl p-3 min-w-[90px]">
+              <div className="flex items-center gap-1.5 text-amber-600">
+                <FiUsers size={15} />
+                <span className="text-[11px] font-semibold text-gray-500">
+                  Members
+                </span>
+              </div>
+              <p className="text-xl sm:text-2xl font-extrabold text-amber-600 mt-0.5">
+                {totalMembers}
+              </p>
+            </div>
           </div>
-        </>
-      )}
 
-      {/* -------------------------------- */}
+          {/* Search Box */}
+          <div className="relative w-full lg:w-80">
+            <FiSearch
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+            />
+            <input
+              type="text"
+              placeholder="Search projects..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-9 py-2.5 bg-gray-50/80 border border-gray-200 rounded-xl text-sm outline-none focus:bg-white focus:border-[#0476b9] focus:ring-1 focus:ring-[#0476b9] transition"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                title="Clear search"
+              >
+                <FiX size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* PROJECT CARDS CONTAINER */}
+      <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs p-5">
+        <div className="flex items-center justify-between gap-4 mb-5">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-bold text-gray-900">
+              {search.trim() ? "Search Results" : "All Projects"}
+            </h2>
+            <span className="text-xs text-gray-500 bg-gray-100 border border-gray-200 px-2.5 py-0.5 rounded-full font-bold">
+              {filteredProjects.length}
+            </span>
+          </div>
+
+          <span className="text-xs text-gray-400 font-medium hidden sm:inline">
+            Showing 4 projects per page
+          </span>
+        </div>
+
+        {filteredProjects.length === 0 ? (
+          <div className="bg-gray-50/50 border border-dashed border-gray-200 rounded-2xl p-12 text-center my-2">
+            <div className="w-14 h-14 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center mx-auto mb-3 border border-blue-100">
+              <FiFolder size={26} />
+            </div>
+
+            <h2 className="text-base font-bold text-gray-800">
+              {search ? "No Projects Found" : "No Projects Yet"}
+            </h2>
+
+            <p className="text-gray-500 text-xs mt-1 max-w-sm mx-auto">
+              {search
+                ? `No projects matched "${search}". Try searching with a different keyword.`
+                : "Create your first project to assign deliverables and track team progress."}
+            </p>
+
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="mt-4 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-100 transition cursor-pointer"
+              >
+                Clear Search
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleCreate}
+                className="mt-4 bg-[#0476b9] text-white px-5 py-2.5 rounded-xl text-xs font-semibold hover:bg-[#03669f] transition cursor-pointer shadow-xs"
+              >
+                + Create First Project
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* GRID OF 4 PER PAGE */}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4.5">
+              {currentProjects.map((project) => {
+                const projectTeamId =
+                  project.teamId?._id ||
+                  project.teamId?.id ||
+                  (typeof project.teamId === "string" ? project.teamId : null) ||
+                  project.batch?._id ||
+                  project.batch?.id ||
+                  (typeof project.batch === "string" ? project.batch : null) ||
+                  project.batchId;
+
+                const team =
+                  teams.find(
+                    (t) => String(t._id || t.id) === String(projectTeamId)
+                  ) ||
+                  (project.teamId && typeof project.teamId === "object"
+                    ? project.teamId
+                    : null);
+
+                return (
+                  <ProjectCard
+                    key={project._id || project.id}
+                    project={project}
+                    team={team}
+                    onEdit={handleEdit}
+                  />
+                );
+              })}
+            </div>
+
+            {/* PAGINATION */}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredProjects.length}
+              itemsPerPage={itemsPerPage}
+              onPageChange={(page) => setCurrentPage(page)}
+              className="mt-6"
+            />
+          </>
+        )}
+      </div>
+
       {/* CREATE / EDIT PROJECT MODAL */}
-      {/* -------------------------------- */}
-
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            {/* MODAL HEADER */}
-
-            <div className="flex items-center justify-between mb-5">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between mb-5 pb-3 border-b border-gray-100">
               <div>
-                <h2 className="text-2xl font-bold text-gray-800">
-                  {editingProject ? "Edit Project" : "Create Project"}
+                <h2 className="text-xl font-bold text-gray-900">
+                  {editingProject ? "Edit Project" : "Create New Project"}
                 </h2>
-
-                <p className="text-sm text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 mt-0.5">
                   {editingProject
-                    ? "Update project information."
-                    : "Create a new project."}
+                    ? "Update project specifications and assigned team squad."
+                    : "Configure a new capstone or module project for your teams."}
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={closeForm}
-                className="text-gray-500 hover:text-red-500 text-2xl"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer text-xl"
               >
                 ×
               </button>
             </div>
 
-            {/* FORM */}
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Project Name *
+                </label>
+                <input
+                  type="text"
+                  name="projectName"
+                  value={formData.projectName}
+                  onChange={handleChange}
+                  placeholder="e.g. AI-Powered Healthcare Portal"
+                  className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-[#0476b9] focus:ring-1 focus:ring-[#0476b9]"
+                  required
+                />
+              </div>
 
-            <form onSubmit={handleSubmit}>
-              {/* PROJECT NAME */}
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Description *
+                </label>
+                <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  placeholder="Detailed description of deliverables, user stories, and requirements..."
+                  rows="3"
+                  className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-[#0476b9] focus:ring-1 focus:ring-[#0476b9]"
+                  required
+                />
+              </div>
 
-              <label className="block text-sm font-semibold text-gray-700">
-                Project Name
-              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Start Date *
+                  </label>
+                  <input
+                    type="date"
+                    name="startDate"
+                    value={formData.startDate}
+                    onChange={handleChange}
+                    className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-[#0476b9] focus:ring-1 focus:ring-[#0476b9]"
+                    required
+                  />
+                </div>
 
-              <input
-                type="text"
-                name="projectName"
-                value={formData.projectName}
-                onChange={handleChange}
-                placeholder="Enter project name"
-                className="w-full border border-gray-300 rounded-lg p-2.5 mt-1 outline-none focus:border-[#0476b9]"
-              />
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Deadline *
+                  </label>
+                  <input
+                    type="date"
+                    name="deadline"
+                    value={formData.deadline}
+                    onChange={handleChange}
+                    className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-[#0476b9] focus:ring-1 focus:ring-[#0476b9]"
+                    required
+                  />
+                </div>
+              </div>
 
-              {/* DESCRIPTION */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Assigned Team *
+                  </label>
+                  <select
+                    name="batch"
+                    value={formData.batch}
+                    onChange={handleChange}
+                    className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-[#0476b9] focus:ring-1 focus:ring-[#0476b9]"
+                    required
+                  >
+                    <option value="">Select Team</option>
+                    {teams.map((team) => (
+                      <option key={team._id || team.id} value={team._id || team.id}>
+                        {team.teamName || team.name || `Team ${team._id || team.id}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <label className="block text-sm font-semibold text-gray-700 mt-4">
-                Description
-              </label>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                    Status
+                  </label>
+                  <select
+                    name="status"
+                    value={formData.status}
+                    onChange={handleChange}
+                    className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-[#0476b9] focus:ring-1 focus:ring-[#0476b9]"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="in progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+              </div>
 
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                placeholder="Enter project description"
-                rows="4"
-                className="w-full border border-gray-300 rounded-lg p-2.5 mt-1 outline-none focus:border-[#0476b9]"
-              />
-
-              {/* START DATE */}
-
-              <label className="block text-sm font-semibold text-gray-700 mt-4">
-                Start Date
-              </label>
-
-              <input
-                type="date"
-                name="startDate"
-                value={formData.startDate}
-                onChange={handleChange}
-                className="w-full border border-gray-300 rounded-lg p-2.5 mt-1 outline-none focus:border-[#0476b9]"
-              />
-
-              {/* DEADLINE */}
-
-              <label className="block text-sm font-semibold text-gray-700 mt-4">
-                Deadline
-              </label>
-
-              <input
-                type="date"
-                name="deadline"
-                value={formData.deadline}
-                onChange={handleChange}
-                className="w-full border border-gray-300 rounded-lg p-2.5 mt-1 outline-none focus:border-[#0476b9]"
-              />
-
-              {/* TEAM / BATCH */}
-
-              <label className="block text-sm font-semibold text-gray-700 mt-4">
-                Team
-              </label>
-
-              <select
-                name="batch"
-                value={formData.batch}
-                onChange={handleChange}
-                className="w-full border border-gray-300 rounded-lg p-2.5 mt-1 outline-none focus:border-[#0476b9]"
-              >
-                <option value="">Select Team</option>
-
-                {teams.map((team) => (
-                  <option key={team._id || team.id} value={team._id || team.id}>
-                    {team.teamName ||
-                      team.name ||
-                      `Team ${team._id || team.id}`}
-                  </option>
-                ))}
-              </select>
-
-              {/* -------------------------------- */}
-              {/* PROJECT MEMBERS */}
-              {/* -------------------------------- */}
-              {/* PROJECT MEMBERS */}
-              {/* -------------------------------- */}
-
+              {/* Members Preview */}
               {formData.batch &&
                 (() => {
                   const selectedTeam = teams.find(
-                    (t) => String(t._id || t.id) === String(formData.batch),
+                    (t) => String(t._id || t.id) === String(formData.batch)
                   );
 
                   const list = [];
@@ -580,7 +605,7 @@ function ProjectManagement() {
                         selectedTeam.teamLead?._id ||
                           selectedTeam.teamLead?.id ||
                           selectedTeam.teamLead ||
-                          "",
+                          ""
                       );
                       if (mId !== leadId) {
                         list.push({ raw: m, isLead: false });
@@ -590,44 +615,37 @@ function ProjectManagement() {
 
                   const resolveMember = (item) => {
                     const raw = item.raw;
-                    if (
-                      typeof raw === "object" &&
-                      (raw.firstName || raw.name)
-                    ) {
+                    if (typeof raw === "object" && (raw.firstName || raw.name)) {
                       const name = raw.firstName
                         ? `${raw.firstName} ${raw.lastName || ""}`.trim()
                         : raw.name;
-                      const roll =
-                        raw.rollNumber || raw.rollNo || raw.email || "";
+                      const roll = raw.rollNumber || raw.rollNo || raw.email || "";
                       return { name, roll };
                     }
                     const rawId = String(raw?._id || raw?.id || raw);
-                    const found = students.find(
-                      (s) => String(s._id || s.id) === rawId,
-                    );
+                    const found = students.find((s) => String(s._id || s.id) === rawId);
                     if (found) {
                       const name = found.firstName
                         ? `${found.firstName} ${found.lastName || ""}`.trim()
                         : found.name;
-                      const roll =
-                        found.rollNumber || found.rollNo || found.email || "";
+                      const roll = found.rollNumber || found.rollNo || found.email || "";
                       return { name, roll };
                     }
                     return { name: "Team Member", roll: "" };
                   };
 
                   return (
-                    <div className="mt-4">
+                    <div className="mt-3">
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-sm font-semibold text-gray-700">
-                          Project Members
+                        <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                          Squad Members
                         </label>
-                        <span className="text-xs text-gray-500 font-medium">
+                        <span className="text-xs text-gray-500 font-bold">
                           {list.length} Members
                         </span>
                       </div>
 
-                      <div className="border border-gray-200 rounded-lg bg-gray-50 p-3 max-h-48 overflow-y-auto">
+                      <div className="border border-gray-200 rounded-xl bg-gray-50/70 p-3 max-h-40 overflow-y-auto">
                         {list.length > 0 ? (
                           <div className="space-y-2">
                             {list.map((item, idx) => {
@@ -637,9 +655,9 @@ function ProjectManagement() {
                                   key={idx}
                                   className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2"
                                 >
-                                  <div className="flex items-center gap-2.5 min-w-0">
+                                  <div className="flex items-center gap-2 min-w-0">
                                     <div
-                                      className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                                      className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 ${
                                         item.isLead
                                           ? "bg-blue-600 text-white"
                                           : "bg-gray-100 text-[#0476b9]"
@@ -647,13 +665,12 @@ function ProjectManagement() {
                                     >
                                       {name.charAt(0).toUpperCase()}
                                     </div>
-
                                     <div className="min-w-0">
-                                      <span className="text-xs font-semibold text-gray-800 truncate block">
+                                      <span className="text-xs font-bold text-gray-800 truncate block">
                                         {name}
                                       </span>
                                       {roll && (
-                                        <span className="text-[10px] text-gray-400 block truncate">
+                                        <span className="text-[10px] text-gray-400 block truncate font-mono">
                                           {roll}
                                         </span>
                                       )}
@@ -661,7 +678,7 @@ function ProjectManagement() {
                                   </div>
 
                                   <span
-                                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                       item.isLead
                                         ? "bg-blue-50 text-blue-700 border border-blue-100"
                                         : "bg-gray-100 text-gray-500"
@@ -674,7 +691,7 @@ function ProjectManagement() {
                             })}
                           </div>
                         ) : (
-                          <p className="text-xs text-gray-500 py-1">
+                          <p className="text-xs text-gray-400 py-1 text-center">
                             No members assigned to this team yet.
                           </p>
                         )}
@@ -683,33 +700,13 @@ function ProjectManagement() {
                   );
                 })()}
 
-              {/* STATUS */}
-
-              <label className="block text-sm font-semibold text-gray-700 mt-4">
-                Status
-              </label>
-
-              <select
-                name="status"
-                value={formData.status}
-                onChange={handleChange}
-                className="w-full border border-gray-300 rounded-lg p-2.5 mt-1 outline-none focus:border-[#0476b9]"
-              >
-                <option value="pending">Pending</option>
-
-                <option value="in progress">In Progress</option>
-
-                <option value="completed">Completed</option>
-              </select>
-
-              {/* BUTTONS */}
-
-              <div className="flex gap-3 mt-6">
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
                 <button
                   type="button"
                   onClick={closeForm}
                   disabled={submitting}
-                  className="flex-1 border border-gray-300 py-2.5 rounded-lg font-semibold hover:bg-gray-50 text-sm disabled:opacity-50"
+                  className="px-5 py-2.5 border border-gray-200 hover:bg-gray-50 rounded-xl text-xs font-semibold text-gray-700 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -717,12 +714,12 @@ function ProjectManagement() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 flex items-center justify-center gap-2 bg-[#0476b9] text-white py-2.5 rounded-lg font-semibold hover:bg-[#03669f] text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center justify-center gap-2 bg-[#0476b9] hover:bg-[#03669f] text-white px-6 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
-                      <FiLoader size={16} className="animate-spin" />
-                      <span>{editingProject ? "Updating Project..." : "Creating Project..."}</span>
+                      <FiLoader size={15} className="animate-spin" />
+                      <span>{editingProject ? "Updating..." : "Creating..."}</span>
                     </>
                   ) : (
                     <span>{editingProject ? "Update Project" : "Create Project"}</span>

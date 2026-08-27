@@ -30,9 +30,9 @@ const AuthLayout = () => {
   };
 
   return (
-    <div className="w-full min-h-screen flex overflow-x-hidden bg-white lg:bg-gray-50">
+    <div className="w-full flex overflow-x-hidden bg-white lg:bg-gray-50">
       {/* Left Pane: Information / Branding */}
-      <div className="hidden lg:flex lg:w-1/2 min-h-screen bg-white text-blue-900 px-8 xl:px-10 py-6 flex-col justify-between border-r border-gray-200">
+      <div className="hidden lg:flex lg:w-1/2 bg-white text-blue-900 px-8 xl:px-10 py-6 flex-col justify-between border-r border-gray-200">
         {/* Header */}
         <div>
           <div className="flex items-center gap-3">
@@ -45,11 +45,11 @@ const AuthLayout = () => {
         </div>
 
         {/* Center Image */}
-        <div className="flex flex-1 items-center justify-center px-4 py-2">
+        <div className="flex items-center justify-center">
           <img
             src={img}
             alt="SMIT Free IT Training"
-            className="w-44 xl:w-56 max-w-full h-auto object-contain"
+            className="w-40 object-cover h-auto"
           />
         </div>
 

@@ -13,6 +13,7 @@ const createTeam = async (teamData) => {
 // Get All Teams
 const getAllTeams = async () => {
   return await Team.find()
+    .sort({ createdAt: -1 })
     .populate("batchId", "batchName")
     .populate("mentor", "firstName lastName email")
     .populate("teamLead", "firstName lastName email rollNumber")
@@ -57,6 +58,7 @@ const searchTeam = async (keyword) => {
       $options: "i",
     },
   })
+    .sort({ createdAt: -1 })
     .populate("batchId", "batchName")
     .populate("mentor", "firstName lastName email")
     .populate("teamLead", "firstName lastName email rollNumber")

@@ -1,11 +1,12 @@
 import dns from "dns";
 import mongoose from "mongoose";
 
-// Ensure Node uses IPv4 first for reliable DNS lookups
+// Ensure Node uses IPv4 first and public DNS servers (8.8.8.8, 1.1.1.1) for reliable MongoDB Atlas SRV lookups
 try {
   if (dns.setDefaultResultOrder) {
     dns.setDefaultResultOrder("ipv4first");
   }
+  dns.setServers(["8.8.8.8", "1.1.1.1"]);
 } catch (e) {
   // Ignore if unsupported
 }

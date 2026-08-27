@@ -60,6 +60,7 @@ const buildUserProjectFilter = async (user, additionalFilter = {}) => {
 const getAllProjects = async (user = null) => {
   const filter = await buildUserProjectFilter(user);
   return await Project.find(filter)
+    .sort({ createdAt: -1 })
     .populate("batch", "batchName")
     .populate(teamPopulateConfig)
     .populate("createdBy", "firstName lastName email");
@@ -103,6 +104,7 @@ const searchProject = async (keyword, user = null) => {
   });
 
   return await Project.find(filter)
+    .sort({ createdAt: -1 })
     .populate("batch", "batchName")
     .populate(teamPopulateConfig)
     .populate("createdBy", "firstName lastName email");
@@ -113,6 +115,7 @@ const getProjectsByBatch = async (batchId, user = null) => {
   const filter = await buildUserProjectFilter(user, { batch: batchId });
 
   return await Project.find(filter)
+    .sort({ createdAt: -1 })
     .populate("batch", "batchName")
     .populate(teamPopulateConfig)
     .populate("createdBy", "firstName lastName email");
@@ -123,6 +126,7 @@ const getProjectsByStatus = async (status, user = null) => {
   const filter = await buildUserProjectFilter(user, { status });
 
   return await Project.find(filter)
+    .sort({ createdAt: -1 })
     .populate("batch", "batchName")
     .populate(teamPopulateConfig)
     .populate("createdBy", "firstName lastName email");

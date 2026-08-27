@@ -18,9 +18,13 @@ export const AnnouncementProvider = ({ children }) => {
     setLoading(true);
     try {
       const res = await api.get("/announcements/get-all-announcements");
-      const list = (res.data.data || []).sort(
-        (a, b) => new Date(b.createdAt || b.createdAtDate || 0) - new Date(a.createdAt || a.createdAtDate || 0)
-      );
+      const raw = res.data.data || [];
+      const list = [...raw].sort((a, b) => {
+        const dateA = new Date(a.createdAt || 0).getTime();
+        const dateB = new Date(b.createdAt || 0).getTime();
+        if (dateA !== dateB) return dateB - dateA;
+        return String(b._id || b.id || "").localeCompare(String(a._id || a.id || ""));
+      });
       setAnnouncements(list);
       setError(null);
     } catch (err) {
@@ -52,6 +56,17 @@ export const AnnouncementProvider = ({ children }) => {
         title: announcement.title,
         description: announcement.description,
       });
+      const createdAnnouncement = res.data.data;
+      if (createdAnnouncement) {
+        setAnnouncements((prev) => [
+          createdAnnouncement,
+          ...prev.filter(
+            (a) =>
+              (a._id || a.id) !==
+              (createdAnnouncement._id || createdAnnouncement.id)
+          ),
+        ]);
+      }
       // Invalidate & refetch
       await fetchAnnouncements();
       setError(null);
