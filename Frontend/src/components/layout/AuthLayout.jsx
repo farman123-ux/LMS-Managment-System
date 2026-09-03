@@ -56,7 +56,7 @@ const AuthLayout = () => {
         {/* Content & Stats */}
         <div className="px-4">
           <p className="text-blue-700 text-sm tracking-[3px] mb-2 font-medium">
-            SAYLANI WELFARE INTERNATIONAL TRUST
+            SAYLANI WELFARE INTERNATIONAL TURST
           </p>
 
           <h2 className="text-2xl xl:text-3xl font-bold leading-tight text-blue-900">
