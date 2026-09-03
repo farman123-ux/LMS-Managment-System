@@ -1,17 +1,33 @@
 import nodemailer from "nodemailer";
 
-const rawPass = process.env.SMTP_PASSWORD || process.env.SMTP_PASS || "";
-const cleanPass = rawPass.replace(/\s+/g, "");
+export const createEmailTransporter = () => {
+    const user = (process.env.SMTP_USER || "").trim();
+    const pass = (process.env.SMTP_PASSWORD || process.env.SMTP_PASS || "").replace(/\s+/g, "");
+    const host = (process.env.SMTP_HOST || "smtp.gmail.com").trim();
+    const port = Number(process.env.SMTP_PORT) || 587;
 
-const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: Number(process.env.SMTP_PORT) === 465,
+    // If host is Gmail, use nodemailer's built-in Gmail service configuration
+    if (host.includes("gmail") || user.endsWith("@gmail.com")) {
+        return nodemailer.createTransport({
+            service: "gmail",
+            auth: {
+                user,
+                pass,
+            },
+        });
+    }
 
-    auth: {
-        user: process.env.SMTP_USER,
-        pass: cleanPass,
-    },
-});
+    return nodemailer.createTransport({
+        host,
+        port,
+        secure: port === 465,
+        auth: {
+            user,
+            pass,
+        },
+    });
+};
+
+const transporter = createEmailTransporter();
 
 export default transporter;
