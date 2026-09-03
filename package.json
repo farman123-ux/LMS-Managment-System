@@ -1,0 +1,9 @@
+{
+  "name": "saylani-bootcamp-lms",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "cd Frontend && npm install && npm run build",
+    "start": "cd Frontend && npm run preview"
+  }
+}
