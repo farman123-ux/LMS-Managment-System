@@ -6,6 +6,10 @@ export const createEmailTransporter = () => {
     const host = (process.env.SMTP_HOST || "smtp.gmail.com").trim();
     const port = Number(process.env.SMTP_PORT) || 587;
 
+    if (!user || !pass) {
+        console.warn("⚠️ Warning: SMTP_USER or SMTP_PASS environment variables are missing! Email sending will fail with 535 Bad Credentials.");
+    }
+
     // If host is Gmail, use nodemailer's built-in Gmail service configuration
     if (host.includes("gmail") || user.endsWith("@gmail.com")) {
         return nodemailer.createTransport({
